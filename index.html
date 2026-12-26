@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Wallet ISSA" />
+  <title>Wallet by ISSA</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="auth-view" class="auth-card hidden">
+    <h1>Wallet by ISSA</h1>
+    <p class="muted">Sign in to manage your ledgers and double-entry books.</p>
+    <form id="auth-form" class="stack">
+      <input type="email" id="auth-email" autocomplete="email" placeholder="Email" required />
+      <input type="password" id="auth-password" autocomplete="current-password" placeholder="Password (min 6 chars)" required />
+      <div class="row">
+        <button type="submit" id="btn-signin">Sign In</button>
+        <button type="button" id="btn-signup" class="secondary">Create Account</button>
+      </div>
+    </form>
+    <p id="auth-error" class="error" role="alert"></p>
+  </div>
+
+  <div id="app-view" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand-wrap">
+        <strong>Wallet by ISSA</strong>
+        <span id="user-label" class="muted"></span>
+      </div>
+      <div class="row topbar-actions">
+        <select id="currency-select" aria-label="Currency">
+          <option value="INR">INR (₹)</option>
+          <option value="SAR">SAR (﷼)</option>
+          <option value="USD">USD ($)</option>
+        </select>
+        <button id="btn-refresh" type="button" class="secondary">Refresh</button>
+        <button id="btn-signout" type="button" class="secondary">Sign Out</button>
+      </div>
+    </header>
+
+    <nav class="nav-tabs" aria-label="Primary">
+      <button type="button" class="tab-btn active-tab" data-view="overview">Overview</button>
+      <button type="button" class="tab-btn" data-view="transactions">Transactions</button>
+      <button type="button" class="tab-btn" data-view="balances">Balances</button>
+      <button type="button" class="tab-btn" data-view="ledgers">Ledgers</button>
+      <button type="button" class="tab-btn" data-view="statements">Statements</button>
+    </nav>
+
+    <main class="container">
+      <!-- VIEW 1: OVERVIEW -->
+      <section id="view-overview" class="view-panel">
+        <div class="stats-grid">
+          <div class="card"><div class="muted">Income</div><div id="stat-income" class="stat">0</div></div>
+          <div class="card"><div class="muted">Expense</div><div id="stat-expense" class="stat">0</div></div>
+          <div class="card"><div class="muted">Surplus / Deficit</div><div id="stat-surplus" class="stat">0</div></div>
+          <div class="card"><div class="muted">Assets</div><div id="stat-assets" class="stat">0</div></div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h2>Add Transaction</h2>
+            <form id="tx-form" class="stack">
+              <select id="tx-mode" aria-label="Transaction Mode">
+                <option value="Expense">Expense</option>
+                <option value="Income">Income</option>
+                <option value="Transfer">Transfer</option>
+              </select>
+              <select id="tx-offset" required aria-label="Cash or Bank Account"></select>
+              <select id="tx-ledger" required aria-label="Category or Target Account"></select>
+              <input type="number" id="tx-amount" inputmode="decimal" step="0.01" min="0.01" placeholder="Amount" required />
+              <input type="text" id="tx-note" placeholder="Note (optional)" />
+              <button type="submit">Save Transaction</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Opening Balance (OB)</h2>
+            <form id="ob-form" class="stack">
+              <select id="ob-ledger" required aria-label="Ledger"></select>
+              <select id="ob-side" aria-label="Opening Balance Type">
+                <option value="Dr">Asset (Debit / Dr)</option>
+                <option value="Cr">Liability (Credit / Cr)</option>
+                <option value="Equity">Capital / Equity (Credit / Cr)</option>
+              </select>
+              <input type="number" id="ob-amount" inputmode="decimal" step="0.01" min="0.01" placeholder="Opening Balance Amount" required />
+              <input type="text" id="ob-note" placeholder="Note (e.g., As on 01-01-2026)" />
+              <button type="submit" class="secondary">Post Opening Balance</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Adjustment (Dep / Amort)</h2>
+            <form id="adj-form" class="stack">
+              <select id="adj-kind" aria-label="Adjustment Type">
+                <option value="Depreciation">Depreciation</option>
+                <option value="Amortization">Amortization</option>
+              </select>
+              <select id="adj-expense" required aria-label="Expense Ledger"></select>
+              <select id="adj-contra" required aria-label="Accumulated / Asset Ledger"></select>
+              <input type="number" id="adj-amount" inputmode="decimal" step="0.01" min="0.01" placeholder="Adjustment Amount" required />
+              <input type="text" id="adj-note" placeholder="Note (e.g., Dec 2026 Laptop Depreciation)" />
+              <button type="submit" class="secondary">Post Adjustment</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <h2>Recent Transactions</h2>
+            <button type="button" class="secondary" data-view-jump="transactions">View All</button>
+          </div>
+          <ul id="recent-tx-list" class="list"></ul>
+        </div>
+      </section>
+
+      <!-- VIEW 2: ALL TRANSACTIONS -->
+      <section id="view-transactions" class="view-panel hidden">
+        <div class="card">
+          <div class="section-head">
+            <h2>All Transactions</h2>
+            <div class="row filter-bar">
+              <input type="search" id="tx-search" placeholder="Search note or ledger..." />
+              <select id="tx-filter-mode" aria-label="Filter by mode">
+                <option value="All">All Modes</option>
+                <option value="Expense">Expense</option>
+                <option value="Income">Income</option>
+                <option value="Transfer">Transfer</option>
+                <option value="OB">OB</option>
+                <option value="ADJ">ADJ</option>
+              </select>
+            </div>
+          </div>
+          <ul id="all-tx-list" class="list"></ul>
+          <div style="margin-top: 0.75rem; text-align: center;">
+            <button id="btn-load-more" type="button" class="secondary hidden">Load Older Transactions</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: LEDGER BALANCES -->
+      <section id="view-balances" class="view-panel hidden">
+        <div class="card">
+          <div class="section-head">
+            <h2>Ledger Balances</h2>
+            <select id="balance-filter-type" aria-label="Filter by account type">
+              <option value="All">All Types</option>
+              <option value="Asset">Asset</option>
+              <option value="Liability">Liability</option>
+              <option value="Equity">Equity</option>
+              <option value="Income">Income</option>
+              <option value="Expense">Expense</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Ledger</th>
+                  <th>Type</th>
+                  <th class="num">Debit</th>
+                  <th class="num">Credit</th>
+                  <th class="num">Net Balance</th>
+                </tr>
+              </thead>
+              <tbody id="balance-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: LEDGERS MANAGEMENT -->
+      <section id="view-ledgers" class="view-panel hidden">
+        <div class="two-col">
+          <div class="card">
+            <h2>New Ledger</h2>
+            <form id="ledger-form" class="stack">
+              <input type="text" id="ledger-name" placeholder="e.g., Donations & Charity Expense" required />
+              <select id="ledger-type" aria-label="Account Type">
+                <option value="Expense">Expense</option>
+                <option value="Income">Income</option>
+                <option value="Asset">Asset</option>
+                <option value="Liability">Liability</option>
+                <option value="Equity">Equity</option>
+              </select>
+              <button type="submit">Add Ledger</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Manage Ledgers</h2>
+            <p class="muted" style="margin-top: 0;">Ledgers with posted transactions are locked from editing or deletion.</p>
+            <ul id="manage-ledger-list" class="list"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: FINANCIAL STATEMENTS -->
+      <section id="view-statements" class="view-panel hidden">
+        <div class="card">
+          <div class="section-head">
+            <h2>Financial Statements</h2>
+            <div class="row report-tabs">
+              <button type="button" class="secondary" data-report="ie">Income &amp; Exp</button>
+              <button type="button" class="secondary" data-report="tb">Trial Balance</button>
+              <button type="button" class="secondary" data-report="bs">Balance Sheet</button>
+            </div>
+          </div>
+          <div id="report-output" class="table-wrap"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: EDIT TRANSACTION -->
+  <div id="modal-edit-tx" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2>Edit Transaction</h2>
+      <form id="edit-tx-form" class="stack">
+        <input type="hidden" id="edit-tx-id" />
+        <select id="edit-tx-mode">
+          <option value="Expense">Expense</option>
+          <option value="Income">Income</option>
+          <option value="Transfer">Transfer</option>
+          <option value="OB">OB</option>
+          <option value="ADJ">ADJ</option>
+        </select>
+        <select id="edit-tx-offset" required></select>
+        <select id="edit-tx-ledger" required></select>
+        <input type="number" id="edit-tx-amount" inputmode="decimal" step="0.01" min="0.01" placeholder="Amount" required />
+        <input type="text" id="edit-tx-note" placeholder="Note" />
+        <div class="row" style="justify-content: flex-end;">
+          <button type="button" class="secondary" data-close="modal-edit-tx">Cancel</button>
+          <button type="submit">Update</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT LEDGER -->
+  <div id="modal-edit-ledger" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2>Edit Ledger</h2>
+      <form id="edit-ledger-form" class="stack">
+        <input type="hidden" id="edit-ledger-id" />
+        <input type="text" id="edit-ledger-name" required />
+        <select id="edit-ledger-type">
+          <option value="Expense">Expense</option>
+          <option value="Income">Income</option>
+          <option value="Asset">Asset</option>
+          <option value="Liability">Liability</option>
+          <option value="Equity">Equity</option>
+        </select>
+        <div class="row" style="justify-content: flex-end;">
+          <button type="button" class="secondary" data-close="modal-edit-ledger">Cancel</button>
+          <button type="submit">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: DELETE CONFIRM -->
+  <div id="modal-confirm" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2 id="confirm-title">Confirm Delete</h2>
+      <p id="confirm-message" class="muted"></p>
+      <div class="row" style="justify-content: flex-end; margin-top: 1rem;">
+        <button type="button" class="secondary" data-close="modal-confirm">Cancel</button>
+        <button type="button" id="btn-confirm-yes" class="danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
